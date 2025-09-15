@@ -1,75 +1,126 @@
+import axios from 'axios';
 import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { useEffect, useState } from 'react';
+import { FlatList, StyleSheet, TouchableOpacity } from 'react-native';
 
-import { HelloWave } from '@/components/HelloWave';
-import ParallaxScrollView from '@/components/ParallaxScrollView';
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
+import { useCart } from '@/contexts/CartContext'; // <-- hook du contexte
+
+type Product = {
+  id: string;
+  nom: string;
+  prixActuel: number;
+  image: string;
+};
+
+type CartItem = Product & { quantity: number };
 
 export default function HomeScreen() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const { addToCart } = useCart(); 
+
+  // Appel API Spring Boot pour récupérer les produits
+  useEffect(() => {
+    axios
+      .get('http://localhost:8080/api/products') // Remplace par ton URL Spring Boot
+      .then((res) => setProducts(res.data))
+      .catch((err) => console.error(err))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const renderProduct = ({ item }: { item: Product }) => (
+    <ThemedView style={styles.productCard}>
+      <Image
+        source={{ uri: item.image }}
+        style={styles.productImage}
+        contentFit="contain"
+      />
+      <ThemedText type="title" style={styles.productName}>
+        {item.nom}
+      </ThemedText>
+      <ThemedText type="subtitle" style={styles.productPrice}>
+        MGA {item.prixActuel}
+      </ThemedText>
+
+      <TouchableOpacity style={styles.detailButton}>
+        <ThemedText type="defaultSemiBold" style={styles.buttonText}>
+          Voir détail
+        </ThemedText>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.addButton}
+        onPress={() => addToCart({ ...item, quantity: 1 } as CartItem)}
+      >
+        <ThemedText type="defaultSemiBold" style={styles.buttonText}>
+          Ajouter au panier
+        </ThemedText>
+      </TouchableOpacity>
+    </ThemedView>
+  );
+
+  if (loading) {
+    return <></>;
+  }
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+    <FlatList
+      data={products}
+      keyExtractor={(item) => item.id}
+      renderItem={renderProduct}
+      contentContainerStyle={styles.listContainer}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
+  listContainer: {
+    padding: 16,
+    gap: 16,
+  },
+  productCard: {
+    padding: 20,
+    borderRadius: 16,
+    gap: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 5,
     alignItems: 'center',
-    gap: 8,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  productImage: {
+    width: 120,
+    height: 120,
+    marginBottom: 12,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  productName: {
+    fontSize: 18,
+  },
+  productPrice: {
+    fontSize: 16,
+  },
+  detailButton: {
+    marginTop: 8,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: '#007bff',
+    alignItems: 'center',
+    width: '100%',
+  },
+  addButton: {
+    marginTop: 8,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: '#4caf50',
+    alignItems: 'center',
+    width: '100%',
+  },
+  buttonText: {
+    color: '#fff',
+    fontWeight: '600',
   },
 });
